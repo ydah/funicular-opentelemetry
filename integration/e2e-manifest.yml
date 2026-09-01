@@ -4,13 +4,13 @@ revisions:
   picoruby: 0277264982a9262e1f66f6d215aaf85db7a40cef
   funicular: 8d013fcb501b3db038dc10b9077d47f667ccd1bf
   profiler: 62d6fb68a453d08db48d71c12355ca100b960f59
-  opentelemetry: 9de51db169802996ea38e9f4e3ec39a42db4aac6
+  opentelemetry: f9c610e2b9f0728a9ddb86e4ca3c4aa1c398324f
 sha256:
   assets/funicular-opentelemetry.js: c1f02323183992d3571e39085c2ef62350a5ce8beb30ea55b33d0929fe606db3
-  Gemfile.lock: 3e475922078e8b3b3feb7e1b99647f8afd3dee22baef2175596163ebcc7bdd92
+  Gemfile.lock: d05a34abe2a92b5e7c83574486fb6851c95eef42954a2352591245055b96b319
   package-lock.json: 7e09488065f8a290e1c1922833e72459b39fae491501e991c465e3370d128ae2
 verification:
   ruby: 50_tests_125_assertions
   picoruby: 12_tests_12_assertions
   javascript: 22_tests
-  browser_rails_ssr_db_e2e: 2_tests_28_assertions
+  browser_rails_ssr_db_e2e: 2_tests_30_assertions

@@ -40,7 +40,7 @@ curl -sS -D - -o /dev/null -X OPTIONS \
 ## Dependency provenance used for the decision
 
 - The local `funicular-opentelemetry:integration` evidence revision is
-  `aaaa27102b69545199d8f939dcfd773819c573a1`.
+  `f9c610e2b9f0728a9ddb86e4ca3c4aa1c398324f`.
 - Its `integration.lock.yml` pins Funicular to
   `8d013fcb501b3db038dc10b9077d47f667ccd1bf`.
 - That Funicular commit records PicoRuby source revision
