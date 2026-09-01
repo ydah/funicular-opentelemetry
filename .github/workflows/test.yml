@@ -1,0 +1,88 @@
+name: test
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "23 18 * * *"
+  workflow_dispatch:
+
+jobs:
+  test-pinned:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: bundle exec rake test
+      - run: bundle exec rake test:pico
+      - run: bundle exec rake test:e2e
+      - run: npm test
+      - run: npm run build
+      - run: git diff --exit-code -- assets/funicular-opentelemetry.js
+
+  verify-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - run: script/verify_integration_pin
+
+  bundle-reproducibility:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: bundle lock --local
+      - run: npm ci
+      - run: npm run build
+      - run: git diff --exit-code -- Gemfile.lock package-lock.json assets/funicular-opentelemetry.js
+
+  security-boundaries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: bundle exec ruby -Ilib:mrblib:minitest minitest/configuration_test.rb
+      - run: bundle exec ruby -Ilib:mrblib:minitest minitest/browser_adapter_test.rb
+      - run: node --test js/test/configuration.test.mjs js/test/bridge.test.mjs
+
+  test-floating:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+      - run: FUNICULAR_REF=$(git ls-remote https://github.com/ydah/funicular.git refs/heads/integration | cut -f1) bundle install
+      - run: bundle exec rake test
+
+  test-upstream:
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+      - run: FUNICULAR_REPOSITORY=https://github.com/picoruby/funicular.git FUNICULAR_REF=$(git ls-remote https://github.com/picoruby/funicular.git refs/heads/master | cut -f1) bundle install
+      - run: bundle exec rake test

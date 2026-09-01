@@ -1,0 +1,23 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "bundler"
+require "yaml"
+
+root = File.expand_path("..", __dir__)
+lock = YAML.safe_load_file(File.join(root, "integration.lock.yml"))
+source = lock.fetch("dependencies").fetch("funicular")
+revision = source.fetch("revision")
+abort "integration revision must be a full SHA" unless revision.match?(/\A[0-9a-f]{40}\z/)
+
+bundler_lock = File.read(File.join(root, "Gemfile.lock"))
+abort "Gemfile.lock does not contain the integration revision" unless bundler_lock.include?("revision: #{revision}")
+
+spec = Bundler.load.specs.find { |candidate| candidate.name == "funicular" }
+abort "Funicular is not resolved" unless spec
+instrumentation = File.join(spec.full_gem_path, "mrblib", "instrumentation.rb")
+abort "Pinned Funicular does not provide mrblib/instrumentation.rb" unless File.file?(instrumentation)
+contract = File.read(instrumentation)
+abort "Pinned Funicular does not provide instrumentation schema v1" unless contract.match?(/SCHEMA_VERSION\s*=\s*1\b/)
+
+puts "Funicular pin verified: #{revision}"

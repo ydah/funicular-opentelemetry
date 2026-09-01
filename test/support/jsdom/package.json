@@ -1,0 +1,5 @@
+{
+  "name": "jsdom",
+  "private": true,
+  "main": "index.cjs"
+}

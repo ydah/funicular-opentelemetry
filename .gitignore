@@ -1,0 +1,5 @@
+/.bundle/
+/.idea/
+/node_modules/
+/pkg/
+/*.gem

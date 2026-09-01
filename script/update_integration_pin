@@ -1,0 +1,49 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "tmpdir"
+require "yaml"
+
+revision = ARGV.fetch(0) { abort "usage: script/update_integration_pin <40-character-sha>" }
+abort "revision must be a full SHA" unless revision.match?(/\A[0-9a-f]{40}\z/)
+
+root = File.expand_path("..", __dir__)
+path = File.join(root, "integration.lock.yml")
+lock = YAML.safe_load_file(path)
+source = lock.fetch("dependencies").fetch("funicular")
+old_revision = source.fetch("revision")
+schema_version = "missing"
+picoruby_revision = "missing"
+picoruby_version = "missing"
+
+Dir.mktmpdir("funicular-pin") do |directory|
+  abort "unable to initialize pin verification repository" unless system("git", "init", "--quiet", directory)
+  abort "revision does not exist in the expected repository" unless system(
+    "git", "-C", directory, "fetch", "--quiet", "--depth=1", source.fetch("repository"), revision
+  )
+  abort "unable to inspect fetched revision" unless system("git", "-C", directory, "checkout", "--quiet", "FETCH_HEAD")
+  instrumentation = File.join(directory, "mrblib", "instrumentation.rb")
+  if File.file?(instrumentation)
+    match = File.read(instrumentation).match(/SCHEMA_VERSION\s*=\s*(\d+)/)
+    schema_version = match ? match[1] : "unknown"
+  end
+  version_path = File.join(directory, "lib", "funicular", "vendor", "picoruby", "VERSION")
+  revision_path = File.join(directory, "lib", "funicular", "vendor", "picoruby", "REVISION")
+  picoruby_version = File.read(version_path).strip if File.file?(version_path)
+  picoruby_revision = File.read(revision_path).strip if File.file?(revision_path)
+end
+
+source["revision"] = revision
+File.write(path, YAML.dump(lock))
+abort "bundle lock failed" unless system({ "BUNDLE_GEMFILE" => File.join(root, "Gemfile") }, "bundle", "lock", "--update", "funicular", chdir: root)
+abort "integration verification failed" unless system("bundle", "exec", File.join(root, "script", "verify_integration_pin"), chdir: root)
+abort "Ruby/Browser/SSR unit tests failed" unless system("bundle", "exec", "rake", chdir: root)
+
+puts "old Funicular SHA: #{old_revision}"
+puts "new Funicular SHA: #{revision}"
+puts "compare: #{source.fetch("repository").delete_suffix(".git")}/compare/#{old_revision}...#{revision}"
+puts "instrumentation schema: #{schema_version}"
+puts "vendored PicoRuby version: #{picoruby_version}"
+puts "vendored PicoRuby revision: #{picoruby_revision}"
+puts "rollback SHA: #{old_revision}"
+puts "Rails E2E remains a separate required check; record its revision manifest before committing."

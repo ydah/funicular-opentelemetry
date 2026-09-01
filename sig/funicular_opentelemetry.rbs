@@ -1,0 +1,88 @@
+module Funicular
+  module OpenTelemetry
+    VERSION: String
+
+    class ConfigurationError < ArgumentError
+    end
+
+    class MissingInstrumentationError < StandardError
+    end
+
+    class AlreadyInstalledError < StandardError
+    end
+
+    class Configuration
+      attr_accessor service_name: String?
+      attr_accessor service_version: String?
+      attr_accessor environment: String?
+      attr_reader browser_configuration: BrowserConfiguration
+      attr_reader server_configuration: ServerConfiguration
+
+      def browser: () -> BrowserConfiguration
+                 | () { (BrowserConfiguration) -> void } -> BrowserConfiguration
+      def server: () -> ServerConfiguration
+                | () { (ServerConfiguration) -> void } -> ServerConfiguration
+      def validate_common!: () -> bool
+      def browser_payload: () -> Hash[String, untyped]
+    end
+
+    class BrowserConfiguration
+      attr_accessor enabled: bool
+      attr_accessor otlp_endpoint: String?
+      attr_accessor service_timeout_ms: Integer
+      attr_accessor same_origin_propagation: bool
+      attr_accessor record_error_message: bool
+      attr_accessor record_error_stack: bool
+      attr_reader mode: Symbol
+      attr_reader public_headers: Hash[String, String]
+      attr_reader sample_ratio: Float
+      attr_reader detail_level: Symbol
+      attr_reader propagate_to: Array[String]
+      attr_reader max_active_spans: Integer
+      attr_reader max_span_age_ms: Integer
+
+      def mode=: (Symbol | String) -> Symbol
+      def public_headers=: (Hash[String, String]) -> Hash[String, String]
+      def sample_ratio=: (Numeric | String) -> Float
+      def detail_level=: (Symbol | String) -> Symbol
+      def propagate_to=: (Array[String]) -> Array[String]
+      def max_active_spans=: (Integer | String) -> Integer
+      def max_span_age_ms=: (Integer | String) -> Integer
+    end
+
+    class ServerConfiguration
+      attr_accessor enabled: bool
+      attr_reader detail_level: Symbol
+
+      def detail_level=: (Symbol | String) -> Symbol
+    end
+
+    class BrowserAdapter
+      def enabled?: (String) -> bool
+      def start: (untyped, untyped) -> untyped
+      def finish: (untyped, untyped) -> bool
+      def inject_http_headers: (untyped, Hash[String, String], String) -> Hash[String, String]
+      def flush: () -> nil
+      def shutdown: () -> nil
+    end
+
+    class ServerAdapter
+      def enabled?: (String) -> bool
+      def start: (untyped, untyped) -> untyped
+      def finish: (untyped, untyped) -> bool
+      def activate: (untyped) -> untyped
+      def deactivate: (untyped) -> untyped
+      def event: (untyped) -> bool
+      def flush: () -> nil
+      def shutdown: () -> nil
+    end
+
+    def self.configuration: () -> Configuration
+    def self.configure: () { (Configuration) -> void } -> Configuration
+    def self.install_server!: () -> (ServerAdapter | false)
+    def self.uninstall_server!: () -> bool
+    def self.install_browser!: (?detail_level: Symbol?, ?bridge: untyped, ?record_error_message: bool?, ?record_error_stack: bool?) -> (BrowserAdapter | false)
+    def self.uninstall_browser!: () -> bool
+    def self.diagnostics: () -> Hash[String, bool]
+  end
+end
