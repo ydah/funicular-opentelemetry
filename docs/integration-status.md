@@ -11,6 +11,8 @@ JavaScript plugin assets, and a vendored PicoRuby runtime from
 `integration.lock.yml` and `Gemfile.lock` record the same exact commit.
 `script/verify_integration_pin`, the Ruby suite, and the JavaScript suite pass
 against that dependency.
+The exact revisions, lock digests, bundle digest, and test counts for the local
+distributed trace run are recorded in `integration/e2e-manifest.yml`.
 
 Current integration evidence:
 
