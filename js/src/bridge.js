@@ -42,6 +42,10 @@ const FORBIDDEN_SEGMENTS = new Set([
   "sql",
   "state",
   "token",
+  "url",
+  "user",
+  "enduser",
+  "tenant",
 ]);
 const ALLOWED_HEADERS = new Set(["traceparent", "tracestate"]);
 const COARSE_SPANS = new Set([
@@ -171,7 +175,7 @@ export class FunicularOtelBridge {
 
   forceFlush() {
     if (this.closed) return Promise.resolve(false);
-    return Promise.resolve(this.provider.forceFlush())
+    return this.providerCall("forceFlush")
       .then(() => true)
       .catch(() => {
         this.counters.exportFailures += 1;
@@ -193,7 +197,7 @@ export class FunicularOtelBridge {
       }
     }
     this.active.clear();
-    return Promise.resolve(this.provider.shutdown())
+    return this.providerCall("shutdown")
       .then(() => true)
       .catch(() => {
         this.counters.exportFailures += 1;
@@ -239,7 +243,7 @@ export class FunicularOtelBridge {
     }
     for (const [key, value] of Object.entries(input)) {
       if (Object.keys(result).length >= 24) break;
-      if (key.length > 64 || forbiddenAttributeKey(key)) {
+      if (key.length > 64 || forbiddenAttributeKey(key, value)) {
         this.counters.invalidAttributes += 1;
         continue;
       }
@@ -283,6 +287,14 @@ export class FunicularOtelBridge {
     this.counters.propagationDenied += 1;
     return Object.create(null);
   }
+
+  providerCall(method) {
+    try {
+      return Promise.resolve(this.provider[method]());
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
 }
 
 export function publicBridge(bridge) {
@@ -311,10 +323,11 @@ function isPlainObject(value) {
   return prototype === Object.prototype || prototype === null;
 }
 
-function forbiddenAttributeKey(key) {
+function forbiddenAttributeKey(key, value) {
   const lower = key.toLowerCase();
-  const segments = lower.split(".");
-  return FORBIDDEN_KEYS.has(lower) ||
+  const segments = lower.split(/[.\-_/:]/);
+  const forbidden = FORBIDDEN_KEYS.has(lower) ||
     ["url", "user", "enduser", "tenant"].includes(segments[0]) ||
     segments.some((part) => FORBIDDEN_SEGMENTS.has(part));
+  return forbidden && !(lower.endsWith("_count") && typeof value === "number" && Number.isFinite(value));
 }

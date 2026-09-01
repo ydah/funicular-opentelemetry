@@ -114,6 +114,14 @@ class BrowserAdapterTest < Minitest::Test
     @adapter.finish(state, parent_span)
   end
 
+  def test_parent_token_index_is_bounded
+    (Funicular::OpenTelemetry::BrowserAdapter::MAX_TRACKED_SPANS + 1).times do |id|
+      @adapter.start(span("funicular.component.update", {}, id: id + 1), nil)
+    end
+    tracked = @adapter.instance_variable_get(:@tokens_by_span_id)
+    assert_equal Funicular::OpenTelemetry::BrowserAdapter::MAX_TRACKED_SPANS, tracked.length
+  end
+
   def test_injection_is_allowlisted_and_existing_header_wins
     headers = { "TraceParent" => "existing" }
     @adapter.inject_http_headers({ token: 1 }, headers, "/orders")

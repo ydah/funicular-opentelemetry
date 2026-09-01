@@ -1,6 +1,8 @@
 module Funicular
   module OpenTelemetry
     class BrowserAdapter
+      MAX_TRACKED_SPANS = 10_000
+
       def initialize(detail_level: :coarse, bridge: Bridge.new,
                      record_error_message: false, record_error_stack: false)
         @filter = Filter.new(detail_level)
@@ -122,7 +124,9 @@ module Funicular
       end
 
       def remember(span, token)
-        @tokens_by_span_id[span.id] = token if span.respond_to?(:id) && span.id
+        return unless span.respond_to?(:id) && span.id
+        return if !@tokens_by_span_id.key?(span.id) && @tokens_by_span_id.length >= MAX_TRACKED_SPANS
+        @tokens_by_span_id[span.id] = token
       end
 
       def forget(span)

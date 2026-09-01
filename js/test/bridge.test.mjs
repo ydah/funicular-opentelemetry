@@ -123,6 +123,10 @@ test("revalidates attributes and blocks prototype keys", () => {
   attributes.constructor = "pollution";
   attributes.nan = Number.NaN;
   attributes.state = "private";
+  attributes.state_secret = "private";
+  attributes["props-secret"] = "private";
+  attributes.raw_url = "https://private.example/";
+  attributes.secret_count = "private";
   attributes["http.request.body"] = "private";
   attributes.token_count = 2;
   const clean = bridge.sanitizeAttributes(attributes);
@@ -130,6 +134,10 @@ test("revalidates attributes and blocks prototype keys", () => {
   assert.equal(clean.constructor, undefined);
   assert.equal(clean.nan, undefined);
   assert.equal(clean.state, undefined);
+  assert.equal(clean.state_secret, undefined);
+  assert.equal(clean["props-secret"], undefined);
+  assert.equal(clean.raw_url, undefined);
+  assert.equal(clean.secret_count, undefined);
   assert.equal(clean["http.request.body"], undefined);
   assert.equal(clean.token_count, 2);
 });
@@ -154,6 +162,15 @@ test("shutdown is idempotent and public API hides SDK objects", async () => {
   assert.equal(await api.shutdown(), true);
   assert.equal(await api.shutdown(), true);
   assert.equal(api.ready(), false);
+});
+
+test("contains synchronous provider failures", async () => {
+  const { bridge, provider } = setup();
+  provider.forceFlush = () => { throw new Error("private flush failure"); };
+  assert.equal(await bridge.forceFlush(), false);
+  provider.shutdown = () => { throw new Error("private shutdown failure"); };
+  assert.equal(await bridge.shutdown(), false);
+  assert.equal(bridge.diagnostics().export_failure_count, 2);
 });
 
 test("diagnostics expose policy but not endpoint or public headers", () => {
