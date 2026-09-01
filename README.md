@@ -6,9 +6,9 @@ W3C Trace Context propagation, and the CRuby adapter.
 
 > Development status: the required Funicular instrumentation and plugin-asset
 > contract is available through the exact revision in `integration.lock.yml`.
-> Ruby, JavaScript, vendored PicoRuby, plugin load-order, and local distributed
-> trace tests run against that pin. Full Rails/browser automation remains to be
-> added.
+> Ruby, JavaScript, vendored PicoRuby, plugin load-order, and local Node CLIENT
+> to real Rails endpoint/controller/SSR distributed trace tests run against
+> that pin.
 
 ## Install
 

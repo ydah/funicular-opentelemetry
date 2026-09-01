@@ -1,14 +1,17 @@
 # frozen_string_literal: true
 
 require_relative "../minitest/test_helper"
-require "bundler"
 require "open3"
 require "opentelemetry/sdk"
-require "funicular/ssr"
+require "rack/mock"
+require_relative "../examples/rails_app/config/application"
+require_relative "../examples/rails_app/app/controllers/traces_controller"
+require_relative "../examples/rails_app/lib/trace_context_middleware"
 
 class DistributedTraceTest < Minitest::Test
-  FUNICULAR_ROOT = Gem.loaded_specs.fetch("funicular").full_gem_path
-  APP_DIR = File.join(FUNICULAR_ROOT, "minitest", "fixtures", "funicular_app")
+  APP_DIR = File.expand_path("../examples/rails_app/app/funicular", __dir__)
+
+  FunicularOpenTelemetryExample::Application.initialize!
 
   def test_browser_client_to_rack_ssr_and_db_child
     browser = browser_client
@@ -23,17 +26,6 @@ class DistributedTraceTest < Minitest::Test
     provider = OpenTelemetry::SDK::Trace::TracerProvider.new
     provider.add_span_processor(OpenTelemetry::SDK::Trace::Export::SimpleSpanProcessor.new(exporter))
     tracer = provider.tracer(name: "server-e2e")
-    extracted = OpenTelemetry::Trace::Propagation::TraceContext::TextMapPropagator.new.extract(
-      browser.fetch("headers")
-    )
-    rack_span = tracer.start_span(
-      "rack.request",
-      with_parent: extracted,
-      kind: OpenTelemetry::Trace::SpanKind::SERVER,
-      attributes: { "http.request.method" => "GET", "http.route" => "/greet" }
-    )
-    rack_context = OpenTelemetry::Trace.context_with_span(rack_span, parent_context: extracted)
-
     Funicular::SSR::Runtime.reset_app!
     Funicular::SSR::Runtime.boot!(APP_DIR)
     install_db_probe(tracer)
@@ -42,37 +34,39 @@ class DistributedTraceTest < Minitest::Test
       :opentelemetry,
       Funicular::OpenTelemetry::ServerAdapter.new(service_name: "server-e2e", tracer: tracer)
     )
-
-    rack_token = OpenTelemetry::Context.attach(rack_context)
-    result = Funicular::SSR.render(
-      path: "/greet",
-      state: { title: "Private state stays out of spans" },
-      source_dir: APP_DIR
+    TracesController.tracer = tracer
+    app = FunicularOpenTelemetryExample::TraceContextMiddleware.new(
+      FunicularOpenTelemetryExample::Application,
+      tracer: tracer
     )
-    assert_includes result[:html], "Private state stays out of spans"
-    OpenTelemetry::Context.detach(rack_token)
-    rack_token = nil
-    rack_span.finish
-    rack_span = nil
+    response = Rack::MockRequest.new(app).get(
+      "/greet",
+      "HTTP_TRACEPARENT" => browser.dig("headers", "traceparent"),
+      "HTTP_TRACESTATE" => browser.dig("headers", "tracestate")
+    )
+    assert_equal 200, response.status
+    assert_includes response.body, "Rails endpoint"
     provider.force_flush
 
     spans = exporter.finished_spans.to_h { |span| [span.name, span] }
     rack = spans.fetch("rack.request")
+    controller = spans.fetch("rails.controller.action")
     ssr = spans.fetch("funicular.ssr.render")
     db = spans.fetch("db.query")
     assert_equal OpenTelemetry::Trace::SpanKind::SERVER, rack.kind
+    assert_equal OpenTelemetry::Trace::SpanKind::INTERNAL, controller.kind
     assert_equal OpenTelemetry::Trace::SpanKind::INTERNAL, ssr.kind
     assert_equal OpenTelemetry::Trace::SpanKind::CLIENT, db.kind
     assert_equal browser.fetch("traceId"), rack.hex_trace_id
     assert_equal browser.fetch("spanId"), rack.hex_parent_span_id
-    assert_equal rack.hex_span_id, ssr.hex_parent_span_id
+    assert_equal rack.hex_span_id, controller.hex_parent_span_id
+    assert_equal controller.hex_span_id, ssr.hex_parent_span_id
     assert_equal ssr.hex_span_id, db.hex_parent_span_id
     assert_equal "route", ssr.attributes["funicular.ssr.mode"]
     assert_equal true, ssr.attributes["funicular.route.matched"]
     refute ssr.attributes.keys.any? { |key| key.match?(/state|props|url|query|body|sql|user/) }
   ensure
-    OpenTelemetry::Context.detach(rack_token) if defined?(rack_token) && rack_token
-    rack_span&.finish
+    TracesController.tracer = nil if defined?(TracesController)
     Funicular::Instrumentation.__reset if defined?(Funicular::Instrumentation)
     provider&.shutdown
   end
@@ -89,7 +83,7 @@ class DistributedTraceTest < Minitest::Test
   end
 
   def install_db_probe(tracer)
-    return if GreetingComponent.ancestors.any? { |ancestor| ancestor.name == "DistributedTraceDbProbe" }
+    return if ExampleGreetingComponent.ancestors.any? { |ancestor| ancestor.name == "DistributedTraceDbProbe" }
 
     probe = Module.new do
       define_method(:render) do
@@ -104,6 +98,6 @@ class DistributedTraceTest < Minitest::Test
       end
     end
     Object.const_set(:DistributedTraceDbProbe, probe)
-    GreetingComponent.prepend(probe)
+    ExampleGreetingComponent.prepend(probe)
   end
 end

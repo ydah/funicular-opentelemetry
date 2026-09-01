@@ -17,7 +17,6 @@ Current integration evidence:
 - `rake test:pico` runs the Browser Adapter through the pinned Funicular
   instrumentation on its vendored PicoRuby runtime.
 - `rake test:e2e` executes config meta → generated plugin asset → Pico startup
-  order and a local browser CLIENT → W3C extraction → Rack SERVER → real
-  Funicular SSR → DB-like child trace.
-
-Remaining: full browser automation against an executable Rails application.
+  order and a local Node CLIENT → host-owned W3C extraction → Rack SERVER →
+  real Rails controller → Funicular SSR → DB-like child trace through the
+  executable `examples/rails_app` fixture.
