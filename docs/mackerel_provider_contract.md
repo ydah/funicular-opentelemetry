@@ -39,15 +39,14 @@ curl -sS -D - -o /dev/null -X OPTIONS \
 
 ## Dependency provenance used for the decision
 
-- The local `funicular-opentelemetry` snapshot has no `.git` directory, so an
-  OpenTelemetry adapter commit SHA cannot be recorded yet.
+- The local `funicular-opentelemetry:integration` evidence revision is
+  `aaaa27102b69545199d8f939dcfd773819c573a1`.
 - Its `integration.lock.yml` pins Funicular to
   `8d013fcb501b3db038dc10b9077d47f667ccd1bf`.
 - That Funicular commit records PicoRuby source revision
   `0277264982a9262e1f66f6d215aaf85db7a40cef` and version `4.0.3`.
-
-The missing adapter repository SHA blocks a release claim; it does not change
-the provider contract or the No-Go decision below.
+- The executable E2E revisions and artifact digests are recorded in
+  `../integration/e2e-manifest.yml`.
 
 ## Remaining unknowns
 
