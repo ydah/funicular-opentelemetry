@@ -3,6 +3,7 @@
 require_relative "../minitest/test_helper"
 require "open3"
 require "opentelemetry/sdk"
+require "opentelemetry/instrumentation/active_record"
 require "rack/mock"
 require_relative "../examples/rails_app/config/application"
 require_relative "../examples/rails_app/app/controllers/traces_controller"
@@ -25,10 +26,18 @@ class DistributedTraceTest < Minitest::Test
     exporter = OpenTelemetry::SDK::Trace::Export::InMemorySpanExporter.new
     provider = OpenTelemetry::SDK::Trace::TracerProvider.new
     provider.add_span_processor(OpenTelemetry::SDK::Trace::Export::SimpleSpanProcessor.new(exporter))
+    previous_provider = OpenTelemetry.tracer_provider
+    OpenTelemetry.tracer_provider = provider
+    OpenTelemetry::Instrumentation::ActiveRecord::Instrumentation.instance.install
+    ActiveRecord::Base.establish_connection(
+      ENV["DATABASE_URL"] || { adapter: "postgresql", database: "postgres" }
+    )
+    ActiveRecord::Base.connection.execute(
+      "CREATE TEMPORARY TABLE example_trace_records (id bigint PRIMARY KEY)"
+    )
     tracer = provider.tracer(name: "server-e2e")
     Funicular::SSR::Runtime.reset_app!
     Funicular::SSR::Runtime.boot!(APP_DIR)
-    install_db_probe(tracer)
     Funicular::Instrumentation.__reset
     Funicular::Instrumentation.register(
       :opentelemetry,
@@ -52,11 +61,12 @@ class DistributedTraceTest < Minitest::Test
     rack = spans.fetch("rack.request")
     controller = spans.fetch("rails.controller.action")
     ssr = spans.fetch("funicular.ssr.render")
-    db = spans.fetch("db.query")
+    db = spans.fetch("ExampleTraceRecord query")
     assert_equal OpenTelemetry::Trace::SpanKind::SERVER, rack.kind
     assert_equal OpenTelemetry::Trace::SpanKind::INTERNAL, controller.kind
     assert_equal OpenTelemetry::Trace::SpanKind::INTERNAL, ssr.kind
-    assert_equal OpenTelemetry::Trace::SpanKind::CLIENT, db.kind
+    assert_equal OpenTelemetry::Trace::SpanKind::INTERNAL, db.kind
+    assert_equal "OpenTelemetry::Instrumentation::ActiveRecord", db.instrumentation_scope.name
     assert_equal browser.fetch("traceId"), rack.hex_trace_id
     assert_equal browser.fetch("spanId"), rack.hex_parent_span_id
     assert_equal rack.hex_span_id, controller.hex_parent_span_id
@@ -65,9 +75,12 @@ class DistributedTraceTest < Minitest::Test
     assert_equal "route", ssr.attributes["funicular.ssr.mode"]
     assert_equal true, ssr.attributes["funicular.route.matched"]
     refute ssr.attributes.keys.any? { |key| key.match?(/state|props|url|query|body|sql|user/) }
+    refute db.attributes.keys.any? { |key| key.match?(/statement|query|sql/) }
   ensure
     TracesController.tracer = nil if defined?(TracesController)
     Funicular::Instrumentation.__reset if defined?(Funicular::Instrumentation)
+    ActiveRecord::Base.connection_pool.disconnect! if defined?(ActiveRecord::Base) && ActiveRecord::Base.connected?
+    OpenTelemetry.tracer_provider = previous_provider if previous_provider
     provider&.shutdown
   end
 
@@ -82,22 +95,4 @@ class DistributedTraceTest < Minitest::Test
     JSON.parse(stdout)
   end
 
-  def install_db_probe(tracer)
-    return if ExampleGreetingComponent.ancestors.any? { |ancestor| ancestor.name == "DistributedTraceDbProbe" }
-
-    probe = Module.new do
-      define_method(:render) do
-        span = tracer.start_span(
-          "db.query",
-          with_parent: OpenTelemetry::Context.current,
-          kind: OpenTelemetry::Trace::SpanKind::CLIENT,
-          attributes: { "db.system.name" => "fixture" }
-        )
-        span.finish
-        super()
-      end
-    end
-    Object.const_set(:DistributedTraceDbProbe, probe)
-    ExampleGreetingComponent.prepend(probe)
-  end
 end

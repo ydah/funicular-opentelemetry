@@ -1,0 +1,5 @@
+development:
+  url: <%= ENV["DATABASE_URL"] || "postgresql:///postgres" %>
+
+test:
+  url: <%= ENV["DATABASE_URL"] || "postgresql:///postgres" %>

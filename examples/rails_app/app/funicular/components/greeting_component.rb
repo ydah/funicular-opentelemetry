@@ -4,6 +4,7 @@ class ExampleGreetingComponent < Funicular::Component
   end
 
   def render
+    ExampleTraceRecord.probe
     div(class: "greeting") { h1 { state[:title] } }
   end
 end

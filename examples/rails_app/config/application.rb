@@ -2,6 +2,7 @@
 
 require "rails"
 require "action_controller/railtie"
+require "active_record/railtie"
 
 module FunicularOpenTelemetryExample
   class Application < Rails::Application

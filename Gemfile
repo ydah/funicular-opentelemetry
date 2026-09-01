@@ -11,4 +11,6 @@ abort "FUNICULAR_REF must be a full 40-character commit SHA" unless revision.mat
 source "https://rubygems.org"
 
 gem "funicular", git: repository, ref: revision, group: :funicular
+gem "opentelemetry-instrumentation-active_record", "0.12.0"
+gem "pg", "1.6.3"
 gemspec

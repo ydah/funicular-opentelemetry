@@ -20,5 +20,6 @@ Current integration evidence:
   instrumentation on its vendored PicoRuby runtime.
 - `rake test:e2e` executes config meta → generated plugin asset → Pico startup
   order and a local Node CLIENT → host-owned W3C extraction → Rack SERVER →
-  real Rails controller → Funicular SSR → DB-like child trace through the
-  executable `examples/rails_app` fixture.
+  real Rails controller → Funicular SSR → officially instrumented Active
+  Record → real PostgreSQL query through the executable `examples/rails_app`
+  fixture.
