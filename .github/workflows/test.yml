@@ -25,7 +25,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
@@ -44,7 +44,7 @@ jobs:
   verify-lock:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
@@ -53,7 +53,7 @@ jobs:
   bundle-reproducibility:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
@@ -69,7 +69,7 @@ jobs:
   security-boundaries:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
@@ -87,7 +87,7 @@ jobs:
     continue-on-error: true
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
       - run: echo "FUNICULAR_REF=$(git ls-remote https://github.com/ydah/funicular.git refs/heads/integration | cut -f1)" >> "$GITHUB_ENV"
       - run: bundle install
@@ -99,7 +99,7 @@ jobs:
     env:
       FUNICULAR_REPOSITORY: https://github.com/picoruby/funicular.git
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
       - run: echo "FUNICULAR_REF=$(git ls-remote https://github.com/picoruby/funicular.git refs/heads/master | cut -f1)" >> "$GITHUB_ENV"
       - run: bundle install
